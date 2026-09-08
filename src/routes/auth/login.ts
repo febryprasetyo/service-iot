@@ -1,11 +1,13 @@
 import * as express from 'express';
 
-//Controller
+// Middleware
+import { JwtMiddleware } from '../../middlewares/jwtMiddleware';
+
+// Controller
 import AuthController from '../../controllers/AuthController';
-const AuthCtl = new AuthController()
+const AuthCtl = new AuthController();
 
-
-let router = express.Router()
+let router = express.Router();
 
 /**
  * @swagger
@@ -40,6 +42,36 @@ let router = express.Router()
  *       400:
  *         description: Invalid credentials
  */
-router.post('/login', AuthCtl.handleLogin)
+router.post('/login', AuthCtl.handleLogin);
 
-export = router
+/**
+ * @swagger
+ * /auth/change-password:
+ *   post:
+ *     summary: Change password for first-time login or authenticated user
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - new_password
+ *               - confirm_password
+ *             properties:
+ *               new_password:
+ *                 type: string
+ *               confirm_password:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Password changed successfully
+ *       400:
+ *         description: Validation error or weak password
+ */
+router.post('/change-password', JwtMiddleware('adm:eng:usr'), AuthCtl.handleChangePassword);
+
+export = router;

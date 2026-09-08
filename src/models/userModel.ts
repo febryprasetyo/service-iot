@@ -13,7 +13,9 @@ class ModelUser {
     try {
       let data = await db.select(db.raw(`
         mu.id as user_id, mu.username, mu.fullname, mu.password,
-        mu.email, mu.phone, mu.role_id, mu.is_active, mu.jwt_age, rl.role_name
+        mu.email, mu.phone, mu.role_id, mu.is_active, mu.jwt_age,
+        COALESCE(mu.must_change_password, false) as must_change_password,
+        rl.role_name
       `))
       .from('users AS mu')
       .leftJoin(db.raw(`roles AS rl ON rl.id = mu.role_id`))
@@ -35,6 +37,7 @@ class ModelUser {
           is_active: data.is_active,
           role_id: data.role_id,
           role_name: data.role_name,
+          must_change_password: Boolean(data.must_change_password),
         }
       }
 

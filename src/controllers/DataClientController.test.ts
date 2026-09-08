@@ -60,12 +60,18 @@ describe('DataClientController user management', () => {
     jest.clearAllMocks();
     controller = new DataClientController();
 
-    mockInsert.mockResolvedValue(undefined);
+    const mockReturning = jest.fn().mockResolvedValue([{ id: 10 }]);
+    mockInsert.mockReturnValue({ returning: mockReturning });
     mockUpdate.mockResolvedValue(undefined);
     mockWhereRaw.mockReturnValue({ update: mockUpdate });
     mockedDb.mockImplementation(() => ({
       insert: mockInsert,
       whereRaw: mockWhereRaw,
+      where: jest.fn(() => ({
+        first: jest.fn().mockResolvedValue({ id: 10, username: 'test-user' }),
+        update: mockUpdate,
+        del: jest.fn().mockResolvedValue(1),
+      })),
       update: mockUpdate,
     }));
     mockedValidateParamsAll.mockResolvedValue({ failed: false, message_en: '', message_id: '' } as any);
@@ -214,5 +220,85 @@ describe('DataClientController user management', () => {
       })
     );
     expect(response.status).toHaveBeenCalledWith(200);
+  });
+
+  it('generates a temporary password and sets must_change_password=true when creating user without password', async () => {
+    mockSelect
+      .mockImplementationOnce(() => ({
+        from: jest.fn(() => ({
+          whereRaw: jest.fn().mockResolvedValue([{ id: 'usr' }]),
+        })),
+      }))
+      .mockImplementationOnce(() => ({
+        from: jest.fn(() => ({
+          whereRaw: jest.fn().mockResolvedValue([]),
+        })),
+      }));
+    const response = responseDouble();
+
+    await controller.handleCreateUser(
+      {
+        body: {
+          username: 'new-client',
+          nama_dinas: 'Dinas LH',
+          role_id: 'usr',
+          api_key: 'key123',
+          secret_key: 'sec123',
+        },
+      },
+      response
+    );
+
+    expect(mockInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        username: 'new-client',
+        must_change_password: true,
+      })
+    );
+    expect(response.status).toHaveBeenCalledWith(200);
+    expect(response.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        data: expect.objectContaining({
+          username: 'new-client',
+          temp_password: expect.any(String),
+        }),
+      })
+    );
+  });
+
+  it('resets user password with temporary password and sets must_change_password=true', async () => {
+    mockSelect.mockImplementationOnce(() => ({
+      from: jest.fn(() => ({
+        whereRaw: jest.fn().mockResolvedValue([{ id: 10, username: 'operator1' }]),
+      })),
+    }));
+    const response = responseDouble();
+
+    await controller.handleResetPassword(
+      {
+        body: {
+          id: 10,
+        },
+      },
+      response
+    );
+
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        must_change_password: true,
+      })
+    );
+    expect(response.status).toHaveBeenCalledWith(200);
+    expect(response.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        data: expect.objectContaining({
+          id: 10,
+          username: 'operator1',
+          temp_password: expect.any(String),
+        }),
+      })
+    );
   });
 });

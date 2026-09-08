@@ -20,6 +20,7 @@ import QueryStream from "pg-query-stream";
 import { Knex } from 'knex';
 import { parse } from "fast-csv"; // parser optional kalau butuh transform
 import * as fastcsv from "fast-csv";
+import { generateTemporaryPassword } from '../utils/passwordHelper';
 
 class DataClientController {
   /**
@@ -632,10 +633,13 @@ class DataClientController {
 
       let rules: any = {
         username: 'required',
-        password: 'required',
         nama_dinas: 'required',
         role_id: 'string',
       };
+
+      if (reqBody.password) {
+        rules.password = 'string';
+      }
 
       if (!requiresCredentials) {
         rules.api_key = 'string';
@@ -667,26 +671,36 @@ class DataClientController {
           'E_BAD_REQUEST'
         );
 
-      // let dataDevice = await db.select(db.raw(`*`)).from('devices').whereRaw(`id = ?`, reqBody.device_id)
-      // if(dataDevice.length === 0) throw createError(`Device not found`, 'E_BAD_REQUEST')
+      const rawTempPassword = reqBody.password && String(reqBody.password).trim().length > 0
+        ? String(reqBody.password).trim()
+        : generateTemporaryPassword(10);
 
       const salt = await bcrypt.genSalt(10);
-      reqBody.password = await bcrypt.hash(reqBody.password.trim(), salt);
+      const hashedPassword = await bcrypt.hash(rawTempPassword, salt);
 
-      await db('users').insert({
+      const [inserted] = await db('users').insert({
         username: reqBody.username.trim(),
-        password: reqBody.password,
+        fullname: reqBody.nama_dinas ? reqBody.nama_dinas.trim() : reqBody.username.trim(),
+        password: hashedPassword,
         nama_dinas: reqBody.nama_dinas,
         api_key: reqBody.api_key ? reqBody.api_key.trim() : '',
         secret_key: reqBody.secret_key ? reqBody.secret_key.trim() : '',
         role_id: roleId,
         created_by: reqBody.user_id,
         is_active: true,
-      });
+        must_change_password: true,
+      }).returning('id');
+
+      const insertedId = (inserted && typeof inserted === 'object') ? inserted.id : inserted;
 
       return sendResponseCustom(res, {
         success: true,
         message: 'Data berhasil disimpan',
+        data: {
+          id: insertedId,
+          username: reqBody.username.trim(),
+          temp_password: rawTempPassword,
+        },
       });
     } catch (error: any) {
       if (!errorCodes[error.code]) logger.error(error);
@@ -819,6 +833,62 @@ class DataClientController {
       return sendResponseCustom(res, {
         success: true,
         message: 'Data berhasil dihapus',
+      });
+    } catch (error: any) {
+      if (!errorCodes[error.code]) logger.error(error);
+
+      return sendResponseError(res, error);
+    }
+  }
+
+  /**
+   * API Handle Reset Password (Admin only)
+   * @param {*} req
+   */
+  async handleResetPassword(req: any, res: any) {
+    try {
+      let reqBody = req.body;
+
+      let rules = {
+        id: 'required|number',
+      };
+
+      // Validate the request params
+      await validateParamsAll(reqBody, rules).catch((err) => {
+        delete err.failed;
+        throw createError(err.message_id || err.message_en, 'E_BAD_REQUEST', err);
+      });
+
+      let checkUser = await db
+        .select(db.raw(`*`))
+        .from('users')
+        .whereRaw(`id = ?`, [reqBody.id]);
+
+      if (checkUser.length === 0) {
+        throw createError(`Data user not found`, 'E_NOT_FOUND');
+      }
+
+      const user = checkUser[0];
+      const rawTempPassword = generateTemporaryPassword(10);
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(rawTempPassword, salt);
+
+      await db('users')
+        .where('id', reqBody.id)
+        .update({
+          password: hashedPassword,
+          must_change_password: true,
+          updated_at: new Date(),
+        });
+
+      return sendResponseCustom(res, {
+        success: true,
+        message: 'Password berhasil direset',
+        data: {
+          id: user.id,
+          username: user.username,
+          temp_password: rawTempPassword,
+        },
       });
     } catch (error: any) {
       if (!errorCodes[error.code]) logger.error(error);

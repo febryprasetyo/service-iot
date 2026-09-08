@@ -552,6 +552,34 @@ router.post(
 
 /**
  * @swagger
+ * /data/user/reset-password:
+ *   post:
+ *     summary: Reset a user password and generate temporary password
+ *     tags: [User]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - id
+ *             properties:
+ *               id:
+ *                 type: integer
+ *     responses:
+ *       200:
+ *         description: Password reset successfully
+ */
+router.post(
+  '/user/reset-password',
+  JwtMiddleware('adm'),
+  DataClientCtl.handleResetPassword
+);
+
+/**
+ * @swagger
  * /data/user/list:
  *   post:
  *     summary: Get list of users

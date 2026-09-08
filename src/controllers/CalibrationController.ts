@@ -204,7 +204,7 @@ export class CalibrationController {
           'calibrations.verification_uuid',
           'calibrations.created_at',
           'stations.nama_stasiun as station_name',
-          'users.username as officer_name'
+          'users.fullname as officer_name'
         )
         .orderBy('calibrations.created_at', 'desc')
         .limit(Number(limit))
@@ -253,7 +253,7 @@ export class CalibrationController {
           'stations.address as station_address',
           'stations.coordinate as station_coordinate',
           'stations.city_name as station_city',
-          'users.username as officer_name'
+          'users.fullname as officer_name'
         )
         .first();
 
@@ -1003,7 +1003,7 @@ export class CalibrationController {
           'stations.address as station_address',
           'stations.coordinate as station_coordinate',
           'stations.city_name as station_city',
-          'users.username as officer_name'
+          'users.fullname as officer_name'
         )
         .first();
 
@@ -1165,7 +1165,7 @@ export class CalibrationController {
           'stations.address as station_address',
           'stations.coordinate as station_coordinate',
           'stations.city_name as station_city',
-          'users.username as officer_name'
+          'users.fullname as officer_name'
         )
         .first();
 
