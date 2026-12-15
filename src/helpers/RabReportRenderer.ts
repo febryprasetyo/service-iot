@@ -150,6 +150,10 @@ export function renderRabReport(template: string, rab: any, asset: AssetLoader):
   summary.push(sum('Jumlah Total', formatMoney(rab.grand_total), 'bold'));
   if (Number(rab.rounding_unit) > 0) summary.push(sum('Pembulatan', formatMoney(rab.rounded_total), 'boxed'));
   if (Number(rab.location_count) > 1) summary.push(sum(`Total ${Number(rab.location_count)} Lokasi`, formatMoney(rab.final_total), 'boxed'));
+  // Terbilang of the amount actually proposed (after rounding and location multiplier).
+  summary.push(
+    `<tr class="sum words"><td colspan="6"><em>Terbilang: ${escapeHtml(terbilangRupiah(rab.final_total ?? rab.grand_total))}</em></td></tr>`,
+  );
 
   const approved = rab.status === 'approved';
   const values: Record<string, string> = {
@@ -161,6 +165,8 @@ export function renderRabReport(template: string, rab: any, asset: AssetLoader):
     sign_place_date: escapeHtml(`${rab.letter_place || RAB_PLACE}, ${formatLongDate(rab.rab_date)}`),
     // Signature and stamp are only printed once the RAB is approved.
     signature: approved ? signerImages(company.rabSigner, asset, ['ttd']) : '<div class="ttd-empty"></div>',
+    // CMC keeps the KLHK template wording; LBL follows its BA-KM letters (company name above the signature).
+    sign_heading: company.shortCode === 'CMC' ? 'Mengetahui,' : `<strong>${escapeHtml(company.name)}</strong>`,
     signer_name: escapeHtml(company.rabSigner.name),
     signer_title: escapeHtml(company.rabSigner.title),
     watermark: watermarkHtml(rab),

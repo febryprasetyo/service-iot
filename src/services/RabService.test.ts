@@ -112,6 +112,12 @@ describe('RabService', () => {
     expect(repo.updateRab.mock.calls[0][1]).toMatchObject({ status: 'draft', reject_note: null });
   });
 
+  it('follows the issuing company in the RAB number', async () => {
+    const repo = makeRepo({ findRab: jest.fn().mockResolvedValue({ id: 'r', status: 'draft', created_by: 2, rab_no: '001/RAB/CMC/XII/2026' }) });
+    await new RabService(repo).updateRab('r', { ...validBody, company: 'lbl' }, engineer);
+    expect(repo.updateRab.mock.calls[0][1]).toMatchObject({ rab_no: '001/RAB/LBL/XII/2026' });
+  });
+
   it('requires items before submit', async () => {
     const service = new RabService(makeRepo({ findRabItems: jest.fn().mockResolvedValue([]) }));
     await expect(service.submitRab('rab-1', engineer)).rejects.toThrow(/minimal satu item/);

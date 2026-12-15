@@ -28,6 +28,14 @@ export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const MAX_PHOTOS = 10;
 
 /** "007/RAB/CMC/XII/2026" -> 7 */
+/** Swap the company segment of an existing RAB number (keeps sequence, month and year). */
+export function withRabNoCompany(rabNo: string, companyCode: string): string {
+  const parts = String(rabNo || '').split('/');
+  if (parts.length !== 5 || parts[1] !== 'RAB') return rabNo;
+  parts[2] = companyCode;
+  return parts.join('/');
+}
+
 export function sequenceFromRabNo(rabNo: string): number {
   return parseInt(String(rabNo || '').split('/')[0], 10) || 0;
 }
@@ -371,7 +379,7 @@ export class RabService {
     const id = await this.repository.createRab(
       header,
       this.buildItemRows(input.items),
-      (seq) => ({ rab_no: formatRabNo(seq, input.rab_date), ...this.autoNumbers(input, seq) }),
+      (seq) => ({ rab_no: formatRabNo(seq, input.rab_date, COMPANY_PROFILES[input.company].shortCode), ...this.autoNumbers(input, seq) }),
       year,
     );
     return this.getRab(id, user);
@@ -388,6 +396,7 @@ export class RabService {
     const header = {
       ...this.headerFromInput(input),
       ...this.autoNumbers(input, sequenceFromRabNo(rab.rab_no)),
+      rab_no: withRabNoCompany(rab.rab_no, COMPANY_PROFILES[input.company].shortCode),
       status: 'draft',
       reject_note: null,
       updated_at: nowWib(),

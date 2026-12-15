@@ -43,10 +43,10 @@ const ROMAN_MONTHS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X
 
 export const romanMonth = (month: number) => ROMAN_MONTHS[month - 1];
 
-/** e.g. formatRabNo(7, '2026-12-15') => "007/RAB/CMC/XII/2026" */
-export function formatRabNo(sequence: number, rabDate: string): string {
+/** e.g. formatRabNo(7, '2026-12-15') => "007/RAB/CMC/XII/2026"; companyCode follows the issuing company. */
+export function formatRabNo(sequence: number, rabDate: string, companyCode = 'CMC'): string {
   const [year, month] = rabDate.split('-').map(Number);
-  return `${String(sequence).padStart(3, '0')}/RAB/CMC/${ROMAN_MONTHS[month - 1]}/${year}`;
+  return `${String(sequence).padStart(3, '0')}/RAB/${companyCode}/${ROMAN_MONTHS[month - 1]}/${year}`;
 }
 
 const SATUAN = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
