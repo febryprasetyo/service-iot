@@ -1,26 +1,16 @@
-import { terbilangRupiah } from './RabCalculator';
-import { RAB_CATEGORIES } from '../types/rab.types';
+import { STATUS_LABELS_INTERNAL } from './rabLabels';
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  material: 'Material / Peralatan',
-  jasa: 'Jasa / Tenaga Kerja',
-  transport: 'Transportasi & Akomodasi',
-  lainnya: 'Lain-lain',
-};
+export { CATEGORY_LABELS, WORK_TYPE_LABELS, STATUS_LABELS } from './rabLabels';
 
-export const WORK_TYPE_LABELS: Record<string, string> = {
-  instalasi: 'Instalasi',
-  maintenance: 'Maintenance',
-  kalibrasi: 'Kalibrasi',
-  lainnya: 'Lainnya',
-};
+/** Signer shown on every RAB, as on the company's manual RAB. */
+export const RAB_SIGNER = { name: 'Eko Yusanto', title: 'Direktur Utama', place: 'Jakarta' };
 
-export const STATUS_LABELS: Record<string, string> = {
-  draft: 'Draft',
-  submitted: 'Diajukan',
-  approved: 'Disetujui',
-  rejected: 'Ditolak',
-};
+export interface RabReportAssets {
+  /** data: URI of the company letterhead */
+  kop: string;
+  /** data: URI of the director's signature + company stamp */
+  signature: string;
+}
 
 export function escapeHtml(value: any): string {
   if (value === null || value === undefined) return '';
@@ -32,75 +22,107 @@ export function escapeHtml(value: any): string {
     .replace(/'/g, '&#39;');
 }
 
-export function formatRupiah(value: number): string {
-  return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(value) || 0);
+/** Whole numbers with comma thousands, like the Excel RAB: 125,000,000 */
+export function formatMoney(value: number): string {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Math.round(Number(value) || 0));
 }
 
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(Number(value) || 0);
+function formatQty(value: number): string {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 }).format(Number(value) || 0);
 }
 
-function formatDate(value: any): string {
+function formatPercent(value: number): string {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(Number(value) || 0);
+}
+
+export function formatLongDate(value: any): string {
   if (!value) return '-';
-  const d = value instanceof Date ? value : new Date(value);
+  let d: Date;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, day] = value.split('-').map(Number);
+    d = new Date(Date.UTC(y, m - 1, day));
+  } else {
+    d = value instanceof Date ? value : new Date(value);
+  }
   if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+  const tz = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? 'UTC' : 'Asia/Jakarta';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
 }
 
-const ROMAN = ['I', 'II', 'III', 'IV'];
+/** A, B, ..., Z, AA, AB ... */
+export function sectionLetter(index: number): string {
+  let n = index + 1;
+  let out = '';
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    out = String.fromCharCode(65 + r) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
 
-/** Fill the RAB HTML template. All user-provided values are escaped. */
-export function renderRabReport(template: string, rab: any): string {
-  const items: any[] = rab.items || [];
+/** Groups items by section in order of first appearance. */
+export function groupBySection<T extends { section?: string | null }>(items: T[]): { title: string; items: T[] }[] {
+  const groups: { title: string; items: T[] }[] = [];
+  for (const item of items) {
+    const title = (item.section || '').trim() || 'Lain-lain';
+    let group = groups.find((g) => g.title === title);
+    if (!group) {
+      group = { title, items: [] };
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups;
+}
+
+function descriptionHtml(description: string): string {
+  const lines = String(description || '').split('\n').map((l) => l.trimEnd()).filter((l, i) => i === 0 || l.trim().length);
+  return lines.map((l) => escapeHtml(l)).join('<br>');
+}
+
+/** Fill the RAB HTML template (layout of the company's manual RAB). All user-provided values are escaped. */
+export function renderRabReport(template: string, rab: any, assets: RabReportAssets): string {
+  const groups = groupBySection<any>(rab.items || []);
   let rows = '';
-  let groupIndex = 0;
-  for (const category of RAB_CATEGORIES) {
-    const groupItems = items.filter((i) => i.category === category);
-    if (!groupItems.length) continue;
-    const groupTotal = groupItems.reduce((s, i) => s + Number(i.total_price || 0), 0);
-    rows += `<tr class="group-row"><td class="center">${ROMAN[groupIndex] || groupIndex + 1}</td><td colspan="5">${escapeHtml(CATEGORY_LABELS[category])}</td></tr>`;
-    groupItems.forEach((item, idx) => {
+  groups.forEach((group, gi) => {
+    rows += `<tr class="section"><td class="c-no">${sectionLetter(gi)}.</td><td class="c-name">${escapeHtml(group.title)}</td><td></td><td></td><td></td><td></td></tr>`;
+    group.items.forEach((item, idx) => {
       rows += `<tr>
-        <td class="center">${idx + 1}</td>
-        <td>${escapeHtml(item.description)}</td>
-        <td class="num">${formatNumber(item.volume)}</td>
-        <td class="center">${escapeHtml(item.unit)}</td>
-        <td class="num">${formatRupiah(item.unit_price)}</td>
-        <td class="num">${formatRupiah(item.total_price)}</td>
+        <td class="c-no">${idx + 1}</td>
+        <td class="c-name">${descriptionHtml(item.description)}</td>
+        <td class="c-price">${formatMoney(item.unit_price)}</td>
+        <td class="c-qty">${formatQty(item.volume)}</td>
+        <td class="c-unit">${escapeHtml(item.unit)}</td>
+        <td class="c-total">${formatMoney(item.total_price)}</td>
       </tr>`;
     });
-    rows += `<tr class="group-total"><td></td><td colspan="4">Sub Jumlah ${escapeHtml(CATEGORY_LABELS[category])}</td><td class="num">${formatRupiah(groupTotal)}</td></tr>`;
-    groupIndex++;
-  }
-  if (!rows) rows = '<tr><td colspan="6" class="center">Belum ada item</td></tr>';
+  });
+  if (!rows) rows = '<tr><td colspan="6" style="text-align:center;padding:8px;">Belum ada item</td></tr>';
 
-  const summary: string[] = [`<tr><td>Jumlah</td><td class="num">Rp ${formatRupiah(rab.subtotal)}</td></tr>`];
-  if (Number(rab.overhead_amount) > 0) {
-    summary.push(`<tr><td>Overhead &amp; Keuntungan (${formatNumber(rab.overhead_percent)}%)</td><td class="num">Rp ${formatRupiah(rab.overhead_amount)}</td></tr>`);
-  }
-  if (Number(rab.discount_amount) > 0) {
-    summary.push(`<tr><td>Diskon</td><td class="num">- Rp ${formatRupiah(rab.discount_amount)}</td></tr>`);
-  }
-  summary.push(`<tr><td>PPN (${formatNumber(rab.tax_percent)}%)</td><td class="num">Rp ${formatRupiah(rab.tax_amount)}</td></tr>`);
-  summary.push(`<tr class="grand"><td>TOTAL</td><td class="num">Rp ${formatRupiah(rab.grand_total)}</td></tr>`);
+  const sum = (label: string, value: string, cls = '') =>
+    `<tr class="sum ${cls}"><td colspan="5" class="label">${label}</td><td class="val">${value}</td></tr>`;
+  const summary: string[] = [sum('Subtotal', formatMoney(rab.subtotal), 'first')];
+  if (Number(rab.overhead_amount) > 0) summary.push(sum(`Overhead ${formatPercent(rab.overhead_percent)}%`, formatMoney(rab.overhead_amount)));
+  if (Number(rab.discount_amount) > 0) summary.push(sum('Diskon', `(${formatMoney(rab.discount_amount)})`));
+  summary.push(sum(`PPn ${formatPercent(rab.tax_percent)}%`, formatMoney(rab.tax_amount)));
+  summary.push(sum('Jumlah Total', formatMoney(rab.grand_total), 'bold'));
+  if (Number(rab.rounding_unit) > 0) summary.push(sum('Pembulatan', formatMoney(rab.rounded_total), 'boxed'));
+  if (Number(rab.location_count) > 1) summary.push(sum(`Total ${Number(rab.location_count)} Lokasi`, formatMoney(rab.final_total), 'boxed'));
 
+  const approved = rab.status === 'approved';
   const values: Record<string, string> = {
-    rab_no: escapeHtml(rab.rab_no),
-    status_label: escapeHtml(STATUS_LABELS[rab.status] || rab.status),
+    kop_src: assets.kop,
     title: escapeHtml(rab.title),
-    rab_date: escapeHtml(formatDate(rab.rab_date)),
-    work_type: escapeHtml(WORK_TYPE_LABELS[rab.work_type] || rab.work_type),
-    client_name: escapeHtml(rab.client_name || '-'),
-    station_name: escapeHtml(rab.station_name || '-'),
-    location: escapeHtml(rab.location || '-'),
     item_rows: rows,
     summary_rows: summary.join(''),
-    terbilang: escapeHtml(terbilangRupiah(rab.grand_total)),
-    notes_block: rab.notes ? `<div class="notes-box"><strong>Catatan:</strong>\n${escapeHtml(rab.notes)}</div>` : '',
-    created_by_name: escapeHtml(rab.created_by_name || rab.created_by_username || '-'),
-    approved_by_name: rab.status === 'approved' ? escapeHtml(rab.approved_by_name || rab.approved_by_username || '-') : '( ___________________________ )',
-    approved_at: rab.status === 'approved' ? escapeHtml(formatDate(rab.approved_at)) : 'PT Cahaya Mas Cemerlang',
-    client_sign: escapeHtml(rab.client_name || 'Klien / Instansi'),
+    notes_block: rab.notes ? `<div class="notes"><strong>Catatan:</strong>\n${escapeHtml(rab.notes)}</div>` : '',
+    sign_place_date: escapeHtml(`${RAB_SIGNER.place}, ${formatLongDate(rab.rab_date)}`),
+    // Signature and stamp are only printed once the RAB is approved.
+    signature: approved ? `<img class="ttd" src="${assets.signature}" alt="Tanda tangan dan stempel">` : '<div class="ttd-empty"></div>',
+    signer_name: escapeHtml(RAB_SIGNER.name),
+    signer_title: escapeHtml(RAB_SIGNER.title),
+    watermark: approved ? '' : `<div class="watermark">${escapeHtml(STATUS_LABELS_INTERNAL[rab.status] || 'DRAF')}</div>`,
   };
 
   return template.replace(/{{(\w+)}}/g, (_, key) => (key in values ? values[key] : ''));

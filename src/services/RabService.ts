@@ -2,6 +2,7 @@ import { RabListFilter, RabRepository } from '../repositories/RabRepository';
 import { calculateItemTotal, calculateRabTotals, formatRabNo } from '../helpers/RabCalculator';
 import {
   RAB_CATEGORIES,
+  RAB_ROUNDING_UNITS,
   RAB_STATUSES,
   RAB_WORK_TYPES,
   RabInput,
@@ -13,7 +14,10 @@ import {
 } from '../types/rab.types';
 import { createError, nowWib } from '../utils/util';
 
-const MONEY_FIELDS = ['overhead_percent', 'discount_amount', 'tax_percent', 'subtotal', 'overhead_amount', 'tax_amount', 'grand_total'];
+const MONEY_FIELDS = [
+  'overhead_percent', 'discount_amount', 'tax_percent', 'subtotal', 'overhead_amount', 'tax_amount', 'grand_total',
+  'rounding_unit', 'rounded_total', 'location_count', 'final_total',
+];
 const ITEM_MONEY_FIELDS = ['volume', 'unit_price', 'total_price'];
 const EDITABLE_STATUSES: RabStatus[] = ['draft', 'rejected'];
 
@@ -103,6 +107,10 @@ export class RabService {
     const tax_percent = percent('tax_percent', 11);
     const discount_amount = body.discount_amount === undefined || body.discount_amount === null || body.discount_amount === '' ? 0 : toNumber(body.discount_amount);
     if (!Number.isFinite(discount_amount) || discount_amount < 0) errors.push('discount_amount harus angka >= 0');
+    const rounding_unit = body.rounding_unit === undefined || body.rounding_unit === null || body.rounding_unit === '' ? 0 : toNumber(body.rounding_unit);
+    if (!(RAB_ROUNDING_UNITS as readonly number[]).includes(rounding_unit)) errors.push(`rounding_unit harus salah satu dari: ${RAB_ROUNDING_UNITS.join(', ')}`);
+    const location_count = body.location_count === undefined || body.location_count === null || body.location_count === '' ? 1 : toNumber(body.location_count);
+    if (!Number.isInteger(location_count) || location_count < 1) errors.push('location_count harus bilangan bulat >= 1');
 
     const items: RabItemInput[] = [];
     if (!Array.isArray(body.items)) {
@@ -113,6 +121,7 @@ export class RabService {
         const volume = toNumber(item?.volume);
         const unit_price = toNumber(item?.unit_price);
         if (!RAB_CATEGORIES.includes(item?.category)) errors.push(`items[${row}].category tidak valid`);
+        if (!optionalText(item?.section)) errors.push(`items[${row}].section wajib diisi`);
         if (!optionalText(item?.description)) errors.push(`items[${row}].description wajib diisi`);
         if (!optionalText(item?.unit)) errors.push(`items[${row}].unit wajib diisi`);
         if (!Number.isFinite(volume) || volume <= 0) errors.push(`items[${row}].volume harus > 0`);
@@ -121,8 +130,9 @@ export class RabService {
         if (masterId !== null && !Number.isInteger(masterId)) errors.push(`items[${row}].master_item_id tidak valid`);
         items.push({
           master_item_id: masterId,
+          section: String(item?.section ?? '').trim().slice(0, 255),
           category: item?.category,
-          description: String(item?.description ?? '').trim(),
+          description: String(item?.description ?? '').replace(/\r\n/g, '\n').trim(),
           volume,
           unit: String(item?.unit ?? '').trim(),
           unit_price,
@@ -143,6 +153,8 @@ export class RabService {
       overhead_percent,
       discount_amount,
       tax_percent,
+      rounding_unit,
+      location_count,
       items,
     };
   }
@@ -168,7 +180,10 @@ export class RabService {
 
   private headerFromInput(input: RabInput) {
     const { items, ...header } = input;
-    return { ...header, ...calculateRabTotals(items, input.overhead_percent, input.discount_amount, input.tax_percent) };
+    return {
+      ...header,
+      ...calculateRabTotals(items, input.overhead_percent, input.discount_amount, input.tax_percent, input.rounding_unit, input.location_count),
+    };
   }
 
   // ================= serialization =================

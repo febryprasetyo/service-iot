@@ -16,19 +16,27 @@ export function calculateItemTotal(volume: number, unitPrice: number): number {
  *   DPP          = max(subtotal + overhead - discount, 0)
  *   tax (PPN)    = DPP x tax%
  *   grand_total  = DPP + tax
+ *   rounded      = grand_total rounded down to `roundingUnit` (0 = none)
+ *   final_total  = rounded x locationCount
  */
 export function calculateRabTotals(
   items: Pick<RabItemInput, 'volume' | 'unit_price'>[],
   overheadPercent: number,
   discountAmount: number,
   taxPercent: number,
+  roundingUnit = 0,
+  locationCount = 1,
 ): RabTotals {
   const subtotal = roundMoney(items.reduce((sum, item) => sum + calculateItemTotal(item.volume, item.unit_price), 0));
   const overhead_amount = roundMoney((subtotal * Number(overheadPercent || 0)) / 100);
   const dpp = Math.max(roundMoney(subtotal + overhead_amount - Number(discountAmount || 0)), 0);
   const tax_amount = roundMoney((dpp * Number(taxPercent || 0)) / 100);
   const grand_total = roundMoney(dpp + tax_amount);
-  return { subtotal, overhead_amount, tax_amount, grand_total };
+  const unit = Number(roundingUnit) || 0;
+  // Pembulatan selalu ke bawah, seperti RAB manual (910.046.092 -> 910.000.000).
+  const rounded_total = unit > 0 ? Math.floor(grand_total / unit) * unit : grand_total;
+  const final_total = roundMoney(rounded_total * Math.max(1, Math.floor(Number(locationCount) || 1)));
+  return { subtotal, overhead_amount, tax_amount, grand_total, rounded_total, final_total };
 }
 
 const ROMAN_MONTHS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];

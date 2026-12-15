@@ -16,9 +16,11 @@ const validBody = {
   overhead_percent: 10,
   discount_amount: 0,
   tax_percent: 11,
+  rounding_unit: 100_000,
+  location_count: 3,
   items: [
-    { category: 'material', description: 'Sensor pH', volume: 2, unit: 'unit', unit_price: 1_000_000, master_item_id: 5 },
-    { category: 'jasa', description: 'Teknisi', volume: 1, unit: 'hari', unit_price: 500_000 },
+    { section: 'Peralatan', category: 'material', description: 'Sensor pH', volume: 2, unit: 'unit', unit_price: 1_000_000, master_item_id: 5 },
+    { section: 'Jasa', category: 'jasa', description: 'Teknisi\r\n- 2 orang', volume: 1, unit: 'hari', unit_price: 500_000 },
   ],
 };
 
@@ -44,7 +46,12 @@ function makeRepo(overrides: Record<string, any> = {}) {
 describe('RabService', () => {
   it('rejects invalid payload with all messages', () => {
     const service = new RabService(makeRepo());
-    expect(() => service.validateRab({ items: [{ volume: 0 }] })).toThrow(/title wajib diisi.*work_type.*rab_date.*items\[1\]\.category/);
+    expect(() => service.validateRab({ items: [{ volume: 0 }] })).toThrow(/title wajib diisi.*work_type.*rab_date.*items\[1\]\.category.*items\[1\]\.section/);
+  });
+
+  it('rejects unsupported rounding and location count', () => {
+    const service = new RabService(makeRepo());
+    expect(() => service.validateRab({ ...validBody, rounding_unit: 500, location_count: 0 })).toThrow(/rounding_unit.*location_count/);
   });
 
   it('creates RAB with server-side totals and RAB number', async () => {
@@ -53,8 +60,13 @@ describe('RabService', () => {
     await service.createRab(validBody, engineer);
 
     const [header, items, buildNo, year] = repo.createRab.mock.calls[0];
-    expect(header).toMatchObject({ subtotal: 2_500_000, overhead_amount: 250_000, tax_amount: 302_500, grand_total: 3_052_500, status: 'draft', created_by: 2 });
-    expect(items[0]).toMatchObject({ total_price: 2_000_000, sort_order: 1 });
+    expect(header).toMatchObject({
+      subtotal: 2_500_000, overhead_amount: 250_000, tax_amount: 302_500, grand_total: 3_052_500,
+      rounding_unit: 100_000, rounded_total: 3_000_000, location_count: 3, final_total: 9_000_000,
+      status: 'draft', created_by: 2,
+    });
+    expect(items[0]).toMatchObject({ section: 'Peralatan', total_price: 2_000_000, sort_order: 1 });
+    expect(items[1].description).toBe('Teknisi\n- 2 orang');
     expect(buildNo(4)).toBe('004/RAB/CMC/XII/2026');
     expect(year).toBe(2026);
   });

@@ -17,8 +17,11 @@ export interface RabMasterItemInput {
   is_active?: boolean;
 }
 
+export const RAB_ROUNDING_UNITS = [0, 1000, 10000, 100000, 1000000] as const;
+
 export interface RabItemInput {
   master_item_id?: number | null;
+  section: string;
   category: RabCategory;
   description: string;
   volume: number;
@@ -37,6 +40,8 @@ export interface RabHeaderInput {
   overhead_percent: number;
   discount_amount: number;
   tax_percent: number;
+  rounding_unit: number;
+  location_count: number;
 }
 
 export interface RabInput extends RabHeaderInput {
@@ -48,6 +53,8 @@ export interface RabTotals {
   overhead_amount: number;
   tax_amount: number;
   grand_total: number;
+  rounded_total: number;
+  final_total: number;
 }
 
 export interface RabItemRow extends RabItemInput {

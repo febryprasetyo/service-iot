@@ -17,7 +17,18 @@ describe('RabCalculator', () => {
       11,
     );
     // subtotal 2.5jt, overhead 250rb, dpp 2.7jt, ppn 297rb
-    expect(totals).toEqual({ subtotal: 2_500_000, overhead_amount: 250_000, tax_amount: 297_000, grand_total: 2_997_000 });
+    expect(totals).toEqual({
+      subtotal: 2_500_000, overhead_amount: 250_000, tax_amount: 297_000, grand_total: 2_997_000,
+      rounded_total: 2_997_000, final_total: 2_997_000,
+    });
+  });
+
+  it('reproduces the OMS-1 KLHK 17 lokasi template totals', () => {
+    const totals = calculateRabTotals([{ volume: 1, unit_price: 819_861_344 }], 0, 0, 11, 1_000_000, 17);
+    expect(totals.tax_amount).toBe(90_184_747.84);
+    expect(totals.grand_total).toBe(910_046_091.84);
+    expect(totals.rounded_total).toBe(910_000_000);
+    expect(totals.final_total).toBe(15_470_000_000);
   });
 
   it('never produces a negative base when discount exceeds subtotal', () => {
