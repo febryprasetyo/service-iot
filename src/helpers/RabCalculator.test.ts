@@ -40,6 +40,7 @@ describe('RabCalculator', () => {
   it('formats RAB number with roman month', () => {
     expect(formatRabNo(7, '2026-12-15')).toBe('007/RAB/CMC/XII/2026');
     expect(formatRabNo(123, '2026-04-01')).toBe('123/RAB/CMC/IV/2026');
+    expect(formatRabNo(1, '2026-12-15', 'LBL')).toBe('001/RAB/LBL/XII/2026');
   });
 
   it('spells rupiah in Indonesian', () => {

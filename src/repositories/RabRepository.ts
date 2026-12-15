@@ -20,7 +20,7 @@ export class RabRepository {
     if (filter.search) {
       query.where((qb) => qb.whereRaw('name ILIKE ?', [`%${filter.search}%`]).orWhereRaw('code ILIKE ?', [`%${filter.search}%`]));
     }
-    return query.orderBy([{ column: 'category' }, { column: 'name' }]);
+    return query.orderByRaw('code ASC NULLS LAST, name ASC');
   }
 
   async findMasterItem(id: number) {
