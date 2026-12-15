@@ -41,6 +41,8 @@ export function calculateRabTotals(
 
 const ROMAN_MONTHS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
+export const romanMonth = (month: number) => ROMAN_MONTHS[month - 1];
+
 /** e.g. formatRabNo(7, '2026-12-15') => "007/RAB/CMC/XII/2026" */
 export function formatRabNo(sequence: number, rabDate: string): string {
   const [year, month] = rabDate.split('-').map(Number);
@@ -60,6 +62,14 @@ function terbilangInt(n: number): string {
   if (n < 1e9) return `${terbilangInt(Math.floor(n / 1e6))} juta ${terbilangInt(n % 1e6)}`;
   if (n < 1e12) return `${terbilangInt(Math.floor(n / 1e9))} miliar ${terbilangInt(n % 1e9)}`;
   return `${terbilangInt(Math.floor(n / 1e12))} triliun ${terbilangInt(n % 1e12)}`;
+}
+
+const capitalizeWords = (text: string) => text.replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** Indonesian words for a whole number, capitalised: 2026 => "Dua Ribu Dua Puluh Enam" */
+export function terbilang(value: number): string {
+  const n = Math.floor(Math.abs(Number(value) || 0));
+  return capitalizeWords(n === 0 ? 'nol' : terbilangInt(n));
 }
 
 /** Indonesian words for a Rupiah amount (integer part), e.g. 1500 => "Seribu Lima Ratus Rupiah". */

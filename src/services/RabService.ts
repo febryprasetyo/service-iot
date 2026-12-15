@@ -1,8 +1,11 @@
 import { RabListFilter, RabRepository } from '../repositories/RabRepository';
-import { calculateItemTotal, calculateRabTotals, formatRabNo } from '../helpers/RabCalculator';
+import { calculateItemTotal, calculateRabTotals, formatRabNo, romanMonth } from '../helpers/RabCalculator';
+import { COMPANY_PROFILES, DEFAULT_LETTER_TERMS, RAB_COMPANIES, defaultLetterIntro } from '../helpers/rabCompanies';
 import {
   RAB_CATEGORIES,
+  RAB_DOCUMENT_TYPES,
   RAB_ROUNDING_UNITS,
+  RabBaDamage,
   RAB_STATUSES,
   RAB_WORK_TYPES,
   RabInput,
@@ -20,6 +23,26 @@ const MONEY_FIELDS = [
 ];
 const ITEM_MONEY_FIELDS = ['volume', 'unit_price', 'total_price'];
 const EDITABLE_STATUSES: RabStatus[] = ['draft', 'rejected'];
+const PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+export const MAX_PHOTOS = 10;
+
+/** "007/RAB/CMC/XII/2026" -> 7 */
+export function sequenceFromRabNo(rabNo: string): number {
+  return parseInt(String(rabNo || '').split('/')[0], 10) || 0;
+}
+
+/** e.g. 007/SPH/LBL/XII/2026 */
+export function formatLetterNo(sequence: number, company: 'cmc' | 'lbl', date: string): string {
+  const [year, month] = date.split('-').map(Number);
+  return `${String(sequence).padStart(3, '0')}/SPH/${COMPANY_PROFILES[company].shortCode}/${romanMonth(month)}/${year}`;
+}
+
+/** e.g. 007/BA-KM/CMC/OMS/III/2026 (format contoh BA-KM KLHK-301) */
+export function formatBaNo(sequence: number, date: string): string {
+  const [year, month] = date.split('-').map(Number);
+  return `${String(sequence).padStart(3, '0')}/BA-KM/CMC/OMS/${romanMonth(month)}/${year}`;
+}
 
 const isAdmin = (user: RabUser) => user.role_id === 'adm';
 
@@ -112,6 +135,39 @@ export class RabService {
     const location_count = body.location_count === undefined || body.location_count === null || body.location_count === '' ? 1 : toNumber(body.location_count);
     if (!Number.isInteger(location_count) || location_count < 1) errors.push('location_count harus bilangan bulat >= 1');
 
+    const company = body.company === undefined || body.company === null || body.company === '' ? 'cmc' : body.company;
+    if (!RAB_COMPANIES.includes(company)) errors.push(`company harus salah satu dari: ${RAB_COMPANIES.join(', ')}`);
+    const document_type = body.document_type === undefined || body.document_type === null || body.document_type === '' ? 'rab' : body.document_type;
+    if (!RAB_DOCUMENT_TYPES.includes(document_type)) errors.push(`document_type harus salah satu dari: ${RAB_DOCUMENT_TYPES.join(', ')}`);
+    const isOffer = document_type === 'penawaran';
+    const recipient = optionalText(body.recipient);
+    if (isOffer && !recipient) errors.push('recipient (Kepada Yth) wajib diisi untuk surat penawaran');
+
+    let report_id: number | null = null;
+    if (body.report_id !== undefined && body.report_id !== null && body.report_id !== '') {
+      report_id = toNumber(body.report_id);
+      if (!Number.isInteger(report_id)) errors.push('report_id tidak valid');
+    }
+
+    const ba_enabled = body.ba_enabled === true || body.ba_enabled === 'true';
+    let ba_damages: RabBaDamage[] | null = null;
+    if (ba_enabled) {
+      if (!isValidDate(body.ba_date)) errors.push('ba_date wajib berformat YYYY-MM-DD');
+      if (!optionalText(body.ba_station_name)) errors.push('ba_station_name wajib diisi');
+      if (!Array.isArray(body.ba_damages) || body.ba_damages.length === 0) {
+        errors.push('ba_damages minimal satu baris kerusakan');
+      } else {
+        ba_damages = body.ba_damages.map((d: any, idx: number) => {
+          if (!optionalText(d?.equipment)) errors.push(`ba_damages[${idx + 1}].equipment wajib diisi`);
+          return {
+            equipment: String(d?.equipment ?? '').trim(),
+            tool_name: String(d?.tool_name ?? '').trim(),
+            status: String(d?.status ?? '').trim(),
+          };
+        });
+      }
+    }
+
     const items: RabItemInput[] = [];
     if (!Array.isArray(body.items)) {
       errors.push('items harus berupa array');
@@ -155,6 +211,23 @@ export class RabService {
       tax_percent,
       rounding_unit,
       location_count,
+      company,
+      document_type,
+      letter_no: optionalText(body.letter_no),
+      letter_subject: isOffer ? optionalText(body.letter_subject) || 'Surat Penawaran Harga' : optionalText(body.letter_subject),
+      recipient,
+      letter_place: optionalText(body.letter_place) || (isOffer ? 'Jakarta' : null),
+      letter_intro: body.letter_intro === undefined && isOffer ? defaultLetterIntro(company) : optionalText(body.letter_intro),
+      letter_terms: body.letter_terms === undefined && isOffer ? DEFAULT_LETTER_TERMS : optionalText(body.letter_terms),
+      report_id,
+      ba_enabled,
+      ba_no: ba_enabled ? optionalText(body.ba_no) : null,
+      ba_date: ba_enabled ? body.ba_date : null,
+      ba_station_name: ba_enabled ? optionalText(body.ba_station_name) : null,
+      ba_location: ba_enabled ? optionalText(body.ba_location) : null,
+      ba_damages: ba_enabled ? ba_damages : null,
+      ba_chronology: ba_enabled ? optionalText(body.ba_chronology) : null,
+      ba_impact: ba_enabled ? optionalText(body.ba_impact) : null,
       items,
     };
   }
@@ -163,6 +236,9 @@ export class RabService {
     if (input.station_id) {
       const station = await this.repository.findStation(input.station_id);
       if (!station) throw createError(`Stasiun dengan ID ${input.station_id} tidak ditemukan`, 'E_BAD_REQUEST');
+    }
+    if (input.report_id && !(await this.repository.findReport(input.report_id))) {
+      throw createError(`Laporan dengan ID ${input.report_id} tidak ditemukan`, 'E_BAD_REQUEST');
     }
     const masterIds = Array.from(new Set(input.items.map((i) => i.master_item_id).filter((v): v is number => !!v)));
     const found = await this.repository.findMasterItemIds(masterIds);
@@ -182,6 +258,7 @@ export class RabService {
     const { items, ...header } = input;
     return {
       ...header,
+      ba_damages: header.ba_damages ? JSON.stringify(header.ba_damages) : null,
       ...calculateRabTotals(items, input.overhead_percent, input.discount_amount, input.tax_percent, input.rounding_unit, input.location_count),
     };
   }
@@ -191,6 +268,8 @@ export class RabService {
     const out: any = numericFields(rab, MONEY_FIELDS);
     if (out.station_id !== null && out.station_id !== undefined) out.station_id = Number(out.station_id);
     out.rab_date = toDateOnly(out.rab_date);
+    out.ba_date = toDateOnly(out.ba_date);
+    if (typeof out.ba_damages === 'string') out.ba_damages = JSON.parse(out.ba_damages);
     if (items) out.items = items.map((i) => numericFields(i, ITEM_MONEY_FIELDS));
     return out;
   }
@@ -268,7 +347,16 @@ export class RabService {
   async getRab(id: string, user: RabUser) {
     const rab = await this.getVisibleRab(id, user);
     const items = await this.repository.findRabItems(id);
-    return this.serializeRab(rab, items);
+    const photos = await this.repository.listPhotos(id);
+    return { ...this.serializeRab(rab, items), photos };
+  }
+
+  /** Fills empty letter/BA numbers from the RAB's running number. */
+  private autoNumbers(input: RabInput, sequence: number) {
+    const extra: Record<string, string> = {};
+    if (input.document_type === 'penawaran' && !input.letter_no) extra.letter_no = formatLetterNo(sequence, input.company, input.rab_date);
+    if (input.ba_enabled && !input.ba_no && input.ba_date) extra.ba_no = formatBaNo(sequence, input.ba_date);
+    return extra;
   }
 
   async createRab(body: any, user: RabUser) {
@@ -280,7 +368,12 @@ export class RabService {
       created_by: Number(user.user_id),
     };
     const year = Number(input.rab_date.slice(0, 4));
-    const id = await this.repository.createRab(header, this.buildItemRows(input.items), (seq) => formatRabNo(seq, input.rab_date), year);
+    const id = await this.repository.createRab(
+      header,
+      this.buildItemRows(input.items),
+      (seq) => ({ rab_no: formatRabNo(seq, input.rab_date), ...this.autoNumbers(input, seq) }),
+      year,
+    );
     return this.getRab(id, user);
   }
 
@@ -292,7 +385,13 @@ export class RabService {
     const input = this.validateRab(body);
     await this.assertReferences(input);
     // Editing a rejected RAB moves it back to draft so it can be re-submitted.
-    const header = { ...this.headerFromInput(input), status: 'draft', reject_note: null, updated_at: nowWib() };
+    const header = {
+      ...this.headerFromInput(input),
+      ...this.autoNumbers(input, sequenceFromRabNo(rab.rab_no)),
+      status: 'draft',
+      reject_note: null,
+      updated_at: nowWib(),
+    };
     await this.repository.updateRab(id, header, this.buildItemRows(input.items));
     return this.getRab(id, user);
   }
@@ -340,8 +439,48 @@ export class RabService {
       ...source,
       title: `${source.title} (Salinan)`.slice(0, 255),
       rab_date: nowWib('YYYY-MM-DD'),
+      letter_no: null,
+      ba_no: null,
       items: source.items,
     };
     return this.createRab(body, user);
+  }
+
+  // ================= foto lampiran BA =================
+  async addPhoto(id: string, file: { buffer: Buffer; mimetype: string; size: number } | undefined, caption: any, user: RabUser) {
+    const rab = await this.getVisibleRab(id, user);
+    if (!EDITABLE_STATUSES.includes(rab.status)) throw createError('Foto hanya bisa diubah saat RAB berstatus draft atau ditolak', 'E_BAD_REQUEST');
+    if (!file || !file.buffer) throw createError('File foto wajib diunggah (field "file")', 'E_BAD_REQUEST');
+    if (!PHOTO_MIME_TYPES.includes(file.mimetype)) throw createError('Format foto harus JPG, PNG, atau WEBP', 'E_BAD_REQUEST');
+    if (file.size > MAX_PHOTO_BYTES) throw createError('Ukuran foto maksimal 5 MB', 'E_BAD_REQUEST');
+    const existing = await this.repository.listPhotos(id);
+    if (existing.length >= MAX_PHOTOS) throw createError(`Maksimal ${MAX_PHOTOS} foto per RAB`, 'E_BAD_REQUEST');
+    const sortOrder = existing.reduce((m: number, p: any) => Math.max(m, Number(p.sort_order) || 0), 0) + 1;
+    return this.repository.insertPhoto({
+      rab_id: id,
+      caption: (optionalText(caption) || '').slice(0, 255) || null,
+      mime_type: file.mimetype,
+      data: file.buffer,
+      sort_order: sortOrder,
+    });
+  }
+
+  async deletePhoto(id: string, photoId: number, user: RabUser) {
+    const rab = await this.getVisibleRab(id, user);
+    if (!EDITABLE_STATUSES.includes(rab.status)) throw createError('Foto hanya bisa diubah saat RAB berstatus draft atau ditolak', 'E_BAD_REQUEST');
+    const deleted = await this.repository.deletePhoto(id, photoId);
+    if (!deleted) throw createError('Foto tidak ditemukan', 'E_NOT_FOUND');
+  }
+
+  async getPhoto(id: string, photoId: number, user: RabUser) {
+    await this.getVisibleRab(id, user);
+    const photo = await this.repository.findPhoto(id, photoId);
+    if (!photo) throw createError('Foto tidak ditemukan', 'E_NOT_FOUND');
+    return photo;
+  }
+
+  /** Photos with binary data, for the PDF. */
+  async getPhotosWithData(id: string) {
+    return this.repository.listPhotosWithData(id);
   }
 }

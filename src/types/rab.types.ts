@@ -29,6 +29,15 @@ export interface RabItemInput {
   unit_price: number;
 }
 
+export const RAB_DOCUMENT_TYPES = ['rab', 'penawaran'] as const;
+export type RabDocumentType = (typeof RAB_DOCUMENT_TYPES)[number];
+
+export interface RabBaDamage {
+  equipment: string;
+  tool_name: string;
+  status: string;
+}
+
 export interface RabHeaderInput {
   title: string;
   work_type: RabWorkType;
@@ -42,6 +51,23 @@ export interface RabHeaderInput {
   tax_percent: number;
   rounding_unit: number;
   location_count: number;
+  company: 'cmc' | 'lbl';
+  document_type: RabDocumentType;
+  letter_no: string | null;
+  letter_subject: string | null;
+  recipient: string | null;
+  letter_place: string | null;
+  letter_intro: string | null;
+  letter_terms: string | null;
+  report_id: number | null;
+  ba_enabled: boolean;
+  ba_no: string | null;
+  ba_date: string | null;
+  ba_station_name: string | null;
+  ba_location: string | null;
+  ba_damages: RabBaDamage[] | null;
+  ba_chronology: string | null;
+  ba_impact: string | null;
 }
 
 export interface RabInput extends RabHeaderInput {

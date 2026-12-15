@@ -118,12 +118,12 @@ export class RabRepository {
   async createRab(
     header: Record<string, any>,
     items: RabItemRow[],
-    buildRabNo: (seq: number) => string,
+    buildNumbers: (seq: number) => Record<string, string>,
     year: number,
   ): Promise<string> {
     return this.db.transaction(async (trx) => {
       const seq = await this.nextSequence(trx, year);
-      const [row] = await trx('rabs').insert({ ...header, rab_no: buildRabNo(seq) }).returning('id');
+      const [row] = await trx('rabs').insert({ ...header, ...buildNumbers(seq) }).returning('id');
       const rabId = typeof row === 'object' ? row.id : row;
       if (items.length) await trx('rab_items').insert(items.map((i) => ({ ...i, rab_id: rabId })));
       return rabId;
@@ -150,6 +150,35 @@ export class RabRepository {
 
   async deleteRab(id: string) {
     return this.db('rabs').where({ id }).del();
+  }
+
+  async findReport(id: number) {
+    return this.db('reports').where({ id }).first('id');
+  }
+
+  // ---------- foto lampiran BA ----------
+  async listPhotos(rabId: string) {
+    return this.db('rab_ba_photos')
+      .where({ rab_id: rabId })
+      .orderBy([{ column: 'sort_order' }, { column: 'id' }])
+      .select('id', 'caption', 'mime_type', 'sort_order', 'created_at');
+  }
+
+  async listPhotosWithData(rabId: string) {
+    return this.db('rab_ba_photos').where({ rab_id: rabId }).orderBy([{ column: 'sort_order' }, { column: 'id' }]).select('*');
+  }
+
+  async findPhoto(rabId: string, photoId: number) {
+    return this.db('rab_ba_photos').where({ rab_id: rabId, id: photoId }).first();
+  }
+
+  async insertPhoto(data: { rab_id: string; caption: string | null; mime_type: string; data: Buffer; sort_order: number }) {
+    const [row] = await this.db('rab_ba_photos').insert(data).returning(['id', 'caption', 'mime_type', 'sort_order', 'created_at']);
+    return row;
+  }
+
+  async deletePhoto(rabId: string, photoId: number) {
+    return this.db('rab_ba_photos').where({ rab_id: rabId, id: photoId }).del();
   }
 }
 

@@ -1,4 +1,4 @@
-import { calculateItemTotal, calculateRabTotals, formatRabNo, terbilangRupiah } from './RabCalculator';
+import { calculateItemTotal, calculateRabTotals, formatRabNo, terbilang, terbilangRupiah } from './RabCalculator';
 
 describe('RabCalculator', () => {
   it('calculates item total with rounding', () => {
@@ -47,5 +47,8 @@ describe('RabCalculator', () => {
     expect(terbilangRupiah(1500)).toBe('Seribu Lima Ratus Rupiah');
     expect(terbilangRupiah(2_997_000)).toBe('Dua Juta Sembilan Ratus Sembilan Puluh Tujuh Ribu Rupiah');
     expect(terbilangRupiah(111)).toBe('Seratus Sebelas Rupiah');
+    expect(terbilangRupiah(2_157_285)).toBe('Dua Juta Seratus Lima Puluh Tujuh Ribu Dua Ratus Delapan Puluh Lima Rupiah');
+    expect(terbilang(2026)).toBe('Dua Ribu Dua Puluh Enam');
+    expect(terbilang(9)).toBe('Sembilan');
   });
 });

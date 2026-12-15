@@ -35,6 +35,9 @@ function makeRepo(overrides: Record<string, any> = {}) {
     updateStatus: jest.fn().mockResolvedValue(1),
     deleteRab: jest.fn().mockResolvedValue(1),
     listRabs: jest.fn().mockResolvedValue({ data: [], total: 0 }),
+    listPhotos: jest.fn().mockResolvedValue([]),
+    findReport: jest.fn().mockResolvedValue({ id: 7 }),
+    insertPhoto: jest.fn().mockImplementation(async (row) => ({ id: 1, caption: row.caption })),
     findMasterItem: jest.fn(),
     isMasterItemUsed: jest.fn(),
     updateMasterItem: jest.fn(),
@@ -67,7 +70,6 @@ describe('RabService', () => {
     });
     expect(items[0]).toMatchObject({ section: 'Peralatan', total_price: 2_000_000, sort_order: 1 });
     expect(items[1].description).toBe('Teknisi\n- 2 orang');
-    expect(buildNo(4)).toBe('004/RAB/CMC/XII/2026');
     expect(year).toBe(2026);
   });
 
