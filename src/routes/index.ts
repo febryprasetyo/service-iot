@@ -13,6 +13,7 @@ import maintenanceRouter from './maintenance/index';
 import billingRouter from './billing/index';
 import reportsRouter from './reports/index';
 import calibrationRouter from './calibration/index';
+import rabRouter from './rab/index';
 const CalibrationCtl = require('../controllers/CalibrationController').default;
 
 router.get('/', (req: any, res: any) => res.send('Bismillah Service API'));
@@ -32,5 +33,6 @@ router.use('/maintenance', maintenanceRouter);
 router.use('/billing', billingRouter);
 router.use('/reports', reportsRouter);
 router.use('/calibrations', calibrationRouter);
+router.use('/rab', rabRouter);
 
 export = router;
