@@ -155,16 +155,14 @@ export function renderRabReport(template: string, rab: any, asset: AssetLoader):
     `<tr class="sum words"><td colspan="6"><em>Terbilang: ${escapeHtml(terbilangRupiah(rab.final_total ?? rab.grand_total))}</em></td></tr>`,
   );
 
-  const approved = rab.status === 'approved';
   const values: Record<string, string> = {
     kop_src: asset(company.rabLetterhead),
     title: escapeHtml(rab.title),
     item_rows: rows,
     summary_rows: summary.join(''),
     notes_block: rab.notes ? `<div class="notes"><strong>Catatan:</strong>\n${escapeHtml(rab.notes)}</div>` : '',
-    sign_place_date: escapeHtml(`${rab.letter_place || RAB_PLACE}, ${formatLongDate(rab.rab_date)}`),
-    // Signature and stamp are only printed once the RAB is approved.
-    signature: approved ? signerImages(company.rabSigner, asset, ['ttd']) : '<div class="ttd-empty"></div>',
+    // RAB is an attachment: signature + stamp always printed (the DRAF watermark still marks unapproved ones).
+    signature: signerImages(company.rabSigner, asset, ['ttd']),
     // CMC keeps the KLHK template wording; LBL follows its BA-KM letters (company name above the signature).
     sign_heading: company.shortCode === 'CMC' ? 'Mengetahui,' : `<strong>${escapeHtml(company.name)}</strong>`,
     signer_name: escapeHtml(company.rabSigner.name),
