@@ -1,7 +1,7 @@
 import { formatDateWords, groupBySection, renderBeritaAcara, renderOfferLetter, renderRabReport, sectionLetter } from './RabReportRenderer';
 
 describe('renderRabReport', () => {
-  const template = '{{watermark}}<img src="{{kop_src}}"><p>{{title}}</p><table>{{item_rows}}{{summary_rows}}</table>{{sign_place_date}}{{sign_heading}}{{signature}}{{signer_name}}{{unknown}}';
+  const template = '{{watermark}}<img src="{{kop_src}}"><p>{{title}}</p><table>{{item_rows}}{{summary_rows}}</table>{{sign_heading}}{{signature}}{{signer_name}}{{unknown}}';
   const assets = (file: string) => `asset:${file}`;
   const base = {
     title: 'Pengadaan <OMS-1>', status: 'draft', rab_date: '2026-12-15',
@@ -24,7 +24,7 @@ describe('renderRabReport', () => {
     expect(html).toContain('Jumlah Total</td><td class="val">910,046,092');
     expect(html).toContain('Pembulatan</td><td class="val">910,000,000');
     expect(html).toContain('Total 17 Lokasi</td><td class="val">15,470,000,000');
-    expect(html).toContain('Jakarta, 15 Desember 2026');
+    expect(html).not.toContain('15 Desember 2026');
     expect(html).toContain('Eko Yusanto');
     expect(html).toContain('asset:kop-cmc.jpg');
     expect(html).toContain('Mengetahui,');
@@ -37,12 +37,12 @@ describe('renderRabReport', () => {
     expect(html).toContain('asset:kop-lbl.png');
     expect(html).toContain('<strong>PT. LAUT BUMI LANGIT</strong>');
     expect(html).toContain('Sendy Hargiyanto');
-    expect(html).toContain('asset:ttd-sendy.jpg');
+    expect(html).toContain('asset:ttd-sendy.png');
     expect(html).not.toContain('Eko Yusanto');
   });
 
-  it('prints signature only when approved, otherwise a watermark', () => {
-    expect(renderRabReport(template, base, assets)).not.toContain('asset:ttd-direktur.png');
+  it('always prints signature + stamp; unapproved RAB keeps the watermark', () => {
+    expect(renderRabReport(template, base, assets)).toContain('asset:ttd-direktur.png');
     expect(renderRabReport(template, base, assets)).toContain('DRAF');
     const approved = renderRabReport(template, { ...base, status: 'approved' }, assets);
     expect(approved).toContain('asset:ttd-direktur.png');
@@ -86,7 +86,7 @@ describe('renderOfferLetter', () => {
     expect(html).toContain('<li>Harga belum termasuk ongkir</li>');
     expect(html).toContain('Jakarta, 04 Maret 2026');
     expect(html).toContain('PT. LAUT BUMI LANGIT');
-    expect(html).toContain('asset:ttd-sendy.jpg');
+    expect(html).toContain('asset:ttd-sendy.png');
     expect(html).toContain('Sendy Hargiyanto');
     expect(html).not.toContain('class="sec"'); // single section: flat list like the example
   });

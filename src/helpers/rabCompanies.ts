@@ -46,8 +46,8 @@ export const COMPANY_PROFILES: Record<RabCompany, RabCompanyProfile> = {
     displayName: 'PT Laut Bumi Langit',
     rabLetterhead: 'kop-lbl.png',
     letterLetterhead: 'kop-lbl.png',
-    rabSigner: { name: 'Sendy Hargiyanto', title: 'Direktur Utama', images: ['ttd-sendy.jpg'] },
-    offerSigner: { name: 'Sendy Hargiyanto', title: 'Direktur Utama', images: ['ttd-sendy.jpg'] },
+    rabSigner: { name: 'Sendy Hargiyanto', title: 'Direktur Utama', images: ['ttd-sendy.png'] },
+    offerSigner: { name: 'Sendy Hargiyanto', title: 'Direktur Utama', images: ['ttd-sendy.png'] },
   },
 };
 
