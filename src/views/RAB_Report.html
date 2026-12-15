@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Rencana Anggaran Biaya - PT Cahaya Mas Cemerlang</title>
+    <style>
+        @page { size: A4; margin: 12mm 15mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Helvetica, Arial, sans-serif; font-size: 8.5pt; line-height: 1.35; color: #1a202c; }
+        table { width: 100%; border-collapse: collapse; }
+        .header-table { border-bottom: 2px solid #0f2942; margin-bottom: 10px; }
+        .header-table td { vertical-align: top; padding-bottom: 6px; }
+        .company-header { display: flex; align-items: center; gap: 10px; }
+        .company-logo { width: 48px; height: 48px; object-fit: contain; }
+        .company-name { font-size: 12.5pt; font-weight: 700; color: #0f2942; }
+        .company-info { font-size: 7pt; color: #475569; }
+        .doc-main-title { font-size: 14pt; font-weight: 800; color: #0f2942; text-align: right; letter-spacing: .5px; }
+        .doc-no { text-align: right; font-size: 9pt; font-weight: 700; margin-top: 4px; }
+        .status { text-align: right; font-size: 7.5pt; color: #64748b; margin-top: 2px; text-transform: uppercase; }
+        .info-table td { padding: 2px 4px; vertical-align: top; }
+        .info-label { width: 17%; color: #475569; }
+        .info-val { width: 33%; font-weight: 600; }
+        .section-header { background: #0f2942; color: #fff; font-weight: 700; padding: 4px 8px; margin: 12px 0 0; font-size: 8.5pt; }
+        .items-table th { background: #e2e8f0; border: 1px solid #94a3b8; padding: 4px; font-size: 8pt; }
+        .items-table td { border: 1px solid #cbd5e1; padding: 3px 4px; vertical-align: top; }
+        .items-table tr { page-break-inside: avoid; }
+        .group-row td { background: #f1f5f9; font-weight: 700; }
+        .group-total td { font-weight: 700; background: #f8fafc; }
+        .num { text-align: right; white-space: nowrap; }
+        .center { text-align: center; }
+        .summary-table { width: 55%; margin-left: auto; margin-top: 8px; }
+        .summary-table td { padding: 3px 6px; border-bottom: 1px solid #e2e8f0; }
+        .summary-table .grand td { font-weight: 800; font-size: 10pt; border-top: 2px solid #0f2942; border-bottom: none; color: #0f2942; }
+        .terbilang { margin-top: 6px; font-style: italic; padding: 6px 8px; background: #f8fafc; border-left: 3px solid #0f2942; }
+        .notes-box { margin-top: 10px; padding: 6px 8px; border: 1px solid #cbd5e1; white-space: pre-wrap; }
+        .sig-table { margin-top: 24px; page-break-inside: avoid; }
+        .sig-table td { width: 33%; text-align: center; vertical-align: top; }
+        .sig-space { height: 55px; }
+        .sig-name { font-weight: 700; text-decoration: underline; }
+        .sig-sub { color: #64748b; font-size: 8pt; }
+    </style>
+</head>
+<body>
+    <table class="header-table">
+        <tr>
+            <td style="width: 58%;">
+                <div class="company-header">
+                    <img class="company-logo" src="https://uploads.onecompiler.io/44724abkh/1786077498764/icon-cmc.png" alt="PT Cahaya Mas Cemerlang Logo">
+                    <div>
+                        <div class="company-name">PT Cahaya Mas Cemerlang</div>
+                        <div class="company-info">
+                            Komplek Majapahit Permai Blok A No.110 &amp; C No.105, Jl. Majapahit No.18-20-22, Jakarta Pusat 10160<br>
+                            Telp: 021-344 3456 | info@cahayamascemerlang.com | www.cahayamascemerlang.com
+                        </div>
+                    </div>
+                </div>
+            </td>
+            <td style="width: 42%;">
+                <div class="doc-main-title">RENCANA ANGGARAN BIAYA</div>
+                <div class="doc-no">No: {{rab_no}}</div>
+                <div class="status">Status: {{status_label}}</div>
+            </td>
+        </tr>
+    </table>
+
+    <table class="info-table">
+        <tr>
+            <td class="info-label">Pekerjaan</td><td class="info-val">: {{title}}</td>
+            <td class="info-label">Tanggal</td><td class="info-val">: {{rab_date}}</td>
+        </tr>
+        <tr>
+            <td class="info-label">Jenis Pekerjaan</td><td class="info-val">: {{work_type}}</td>
+            <td class="info-label">Klien / Instansi</td><td class="info-val">: {{client_name}}</td>
+        </tr>
+        <tr>
+            <td class="info-label">Stasiun</td><td class="info-val">: {{station_name}}</td>
+            <td class="info-label">Lokasi</td><td class="info-val">: {{location}}</td>
+        </tr>
+    </table>
+
+    <div class="section-header">RINCIAN ANGGARAN</div>
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th style="width: 5%;">No</th>
+                <th>Uraian Pekerjaan / Barang</th>
+                <th style="width: 9%;">Volume</th>
+                <th style="width: 9%;">Satuan</th>
+                <th style="width: 16%;">Harga Satuan (Rp)</th>
+                <th style="width: 17%;">Jumlah (Rp)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{item_rows}}
+        </tbody>
+    </table>
+
+    <table class="summary-table">
+        {{summary_rows}}
+    </table>
+    <div class="terbilang">Terbilang: {{terbilang}}</div>
+
+    {{notes_block}}
+
+    <table class="sig-table">
+        <tr>
+            <td>
+                Dibuat oleh,
+                <div class="sig-space"></div>
+                <div class="sig-name">{{created_by_name}}</div>
+                <div class="sig-sub">PT Cahaya Mas Cemerlang</div>
+            </td>
+            <td>
+                Disetujui oleh,
+                <div class="sig-space"></div>
+                <div class="sig-name">{{approved_by_name}}</div>
+                <div class="sig-sub">{{approved_at}}</div>
+            </td>
+            <td>
+                Mengetahui,
+                <div class="sig-space"></div>
+                <div class="sig-name">( ___________________________ )</div>
+                <div class="sig-sub">{{client_sign}}</div>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
